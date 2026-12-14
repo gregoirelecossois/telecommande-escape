@@ -39,6 +39,12 @@
   #mute svg { width: 26px; height: 26px; }
   #volv { text-align: right; font-variant-numeric: tabular-nums; color: var(--mute); }
   input[type=range] { width: 100%; height: 44px; accent-color: var(--ice); }
+  textarea { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #0d1117; color: var(--ink); resize: vertical; min-height: 96px; }
+  .msgrow { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; margin-top: 10px; }
+  #send { background: var(--ice); border-color: var(--ice); color: #06223a; }
+  #onscreen { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(143, 211, 255, .1); border: 1px solid rgba(143, 211, 255, .35); font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #onscreen b { display: block; font-size: 13px; color: var(--ice); margin-bottom: 2px; }
+  #count { float: right; font-weight: 400; }
   #stop { width: 100%; background: transparent; border: 2px solid var(--red); color: var(--red); }
   #stop.on { background: var(--go); border-color: var(--go); color: #04210f; }
   footer { color: var(--mute); font-size: 13px; text-align: center; }
@@ -98,6 +104,16 @@
         </div>
       </section>
 
+      <section class="card">
+        <h2><label for="mtxt">Message à l'écran</label><span id="count">0 / 400</span></h2>
+        <textarea id="mtxt" maxlength="400" placeholder="Ex. : Indice — regardez sous le sapin…"></textarea>
+        <div class="msgrow">
+          <button id="send">Afficher</button>
+          <button id="clear" disabled>Effacer</button>
+        </div>
+        <div id="onscreen" hidden><b>Affiché en ce moment</b><span id="ontext"></span></div>
+      </section>
+
       <button id="stop">Tout arrêter</button>
     </div>
   </div>
@@ -139,6 +155,8 @@
     $('mute').setAttribute('aria-label', st.muted ? 'Remettre le son' : 'Couper le son');
     $('waves').toggleAttribute('hidden', st.muted); $('cross').toggleAttribute('hidden', !st.muted);
     if (!dragging) { $('vol').value = Math.round(st.volume * 100); $('volv').textContent = Math.round(st.volume * 100) + ' %'; }
+    const msg = st.message || '';
+    $('onscreen').hidden = !msg; $('ontext').textContent = msg; $('clear').disabled = !msg;
     $('stop').textContent = st.blackout ? 'Reprendre' : 'Tout arrêter';
     $('stop').classList.toggle('on', st.blackout);
     tick();
@@ -160,6 +178,13 @@
   $('play').onclick = e => send({ cmd: st && st.running ? 'pause' : 'start' }, e.currentTarget);
   $('mute').onclick = e => send({ cmd: 'mute', on: !(st && st.muted) }, e.currentTarget);
   $('stop').onclick = e => send({ cmd: st && st.blackout ? 'resume' : 'stopall' }, e.currentTarget);
+  $('mtxt').oninput = () => { $('count').textContent = $('mtxt').value.length + ' / 400'; };
+  $('send').onclick = e => {
+    const text = $('mtxt').value.trim();
+    if (!text) { $('mtxt').focus(); return; }
+    send({ cmd: 'msg', text }, e.currentTarget);
+  };
+  $('clear').onclick = e => send({ cmd: 'msgclear' }, e.currentTarget);
   let armed;
   $('reset').onclick = e => {
     const b = e.currentTarget;
