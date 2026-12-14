@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="robots" content="noindex">
+<title>Télécommande escape game</title>
+<style>
+  :root { --bg: #0d1117; --card: #161c24; --line: #263041; --ink: #eef3f8; --mute: #8b98a8; --ice: #8fd3ff; --go: #2fbf71; --red: #ff4d4d; }
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  main { max-width: 520px; margin: 0 auto; display: grid; gap: 14px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .pill { font-size: 13px; padding: 5px 10px; border-radius: 99px; background: var(--card); color: var(--mute); display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+  .pill.ok i { background: var(--go); }
+  .card { background: var(--card); border-radius: 18px; padding: 16px; }
+  #clock { text-align: center; padding: 18px 16px 14px; }
+  #time { font: 700 clamp(64px, 24vw, 112px)/1 Bahnschrift, "DIN Alternate", "Roboto Condensed", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  #sub { color: var(--mute); margin-top: 6px; font-size: 15px; }
+  .row { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 10px; }
+  button { font: inherit; color: var(--ink); background: #222a36; border: 1px solid var(--line); border-radius: 14px; min-height: 54px; padding: 10px 12px; cursor: pointer; font-weight: 600; }
+  button:active { transform: scale(.97); }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--ice); outline-offset: 2px; }
+  button:disabled { opacity: .45; }
+  #play { background: var(--go); border-color: var(--go); color: #04210f; font-size: 19px; min-height: 64px; }
+  #play.pause { background: #f2c94c; border-color: #f2c94c; color: #2a2000; }
+  #reset.confirm { background: var(--red); border-color: var(--red); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg button[aria-pressed=true] { background: var(--ice); border-color: var(--ice); color: #06223a; }
+  .seg small { display: block; font-weight: 400; font-size: 13px; opacity: .8; }
+  h2 { font-size: 13px; color: var(--mute); font-weight: 600; margin: 0 0 10px; }
+  .vol { display: grid; grid-template-columns: auto 1fr 3.2em; gap: 12px; align-items: center; }
+  #mute { width: 54px; padding: 0; display: grid; place-items: center; }
+  #mute[aria-pressed=true] { background: var(--red); border-color: var(--red); }
+  #mute svg { width: 26px; height: 26px; }
+  #volv { text-align: right; font-variant-numeric: tabular-nums; color: var(--mute); }
+  input[type=range] { width: 100%; height: 44px; accent-color: var(--ice); }
+  #stop { width: 100%; background: transparent; border: 2px solid var(--red); color: var(--red); }
+  #stop.on { background: var(--go); border-color: var(--go); color: #04210f; }
+  footer { color: var(--mute); font-size: 13px; text-align: center; }
+  footer a { color: var(--ice); }
+  #setup input { width: 100%; font: inherit; font-size: 16px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: #0d1117; color: var(--ink); margin: 6px 0 12px; }
+  #setup p { margin: 0 0 10px; color: var(--mute); }
+  #setup button { width: 100%; background: var(--ice); color: #06223a; border-color: var(--ice); }
+  [hidden] { display: none !important; }
+  .busy { opacity: .6; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Télécommande escape game</h1>
+    <span class="pill" id="pill"><i></i><span id="ptxt">Connexion…</span></span>
+  </header>
+
+  <form class="card" id="setup" hidden>
+    <h2>Connexion par Internet</h2>
+    <p>Entre le code de la salle affiché sur l'écran du PC (touche H pour faire réapparaître l'aide).</p>
+    <label for="codein">Code de la salle</label>
+    <input id="codein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="escape-…">
+    <button>Se connecter</button>
+  </form>
+
+  <div id="ui" hidden>
+    <div style="display:grid;gap:14px">
+      <section class="card" id="clock">
+        <div id="time">--:--</div>
+        <div id="sub">—</div>
+      </section>
+
+      <div class="row">
+        <button id="minus" data-c='{"cmd":"add","sec":-60}'>−1 min</button>
+        <button id="play">Démarrer</button>
+        <button id="plus" data-c='{"cmd":"add","sec":60}'>+1 min</button>
+      </div>
+      <button id="reset">Remettre à 45:00</button>
+
+      <section class="card">
+        <h2>Décor</h2>
+        <div class="seg">
+          <button id="r1" data-c='{"cmd":"room","room":1}'>Salle 1<small>vidéo</small></button>
+          <button id="r2" data-c='{"cmd":"room","room":2}'>Salle 2<small>hiver, neige</small></button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Son</h2>
+        <div class="vol">
+          <button id="mute" aria-label="Couper le son" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path id="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path id="cross" d="m16 9 6 6m0-6-6 6" hidden/></svg>
+          </button>
+          <input type="range" id="vol" min="0" max="100" step="5" aria-label="Volume">
+          <span id="volv">–</span>
+        </div>
+      </section>
+
+      <button id="stop">Tout arrêter</button>
+    </div>
+  </div>
+
+  <footer id="foot"></footer>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const NTFY = 'https://ntfy.sh';
+  let mode = null, code = '', st = null, got = 0, lastSeen = 0, es = null, dragging = false;
+
+  // ---------- affichage ----------
+  const rem = () => !st ? 0 : st.running ? Math.max(0, st.remainingMs - (Date.now() - got)) : st.remainingMs;
+  const fmt = ms => { const t = Math.ceil(ms / 1000); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+  function tick() {
+    const online = Date.now() - lastSeen < 150000;
+    $('pill').classList.toggle('ok', online);
+    $('ptxt').textContent = !mode ? 'Connexion…' : mode === 'net' && !code ? 'Pas connecté' : online ? 'Écran connecté' : 'Écran injoignable';
+    if (!st) return;
+    const r = rem(), k = Math.max(0, Math.min(1, 1 - r / 600000));
+    $('time').textContent = fmt(r);
+    $('time').style.color = `rgb(${238 + 17 * k | 0},${243 - 170 * k | 0},${248 - 170 * k | 0})`;
+  }
+  setInterval(tick, 200);
+
+  function render() {
+    if (!st) return;
+    $('ui').hidden = false; $('setup').hidden = true;
+    document.querySelectorAll('.busy').forEach(b => b.classList.remove('busy'));
+    $('sub').textContent = (st.blackout ? 'Écran noir' : rem() <= 0 && st.running ? 'Temps écoulé' : st.running ? 'En cours' : 'En pause') + ' · Salle ' + st.room;
+    $('play').textContent = st.running ? 'Pause' : 'Démarrer';
+    $('play').classList.toggle('pause', st.running);
+    $('reset').textContent = 'Remettre à ' + fmt(st.durationMs);
+    $('r1').setAttribute('aria-pressed', st.room === 1);
+    $('r2').setAttribute('aria-pressed', st.room === 2);
+    $('mute').setAttribute('aria-pressed', st.muted);
+    $('mute').setAttribute('aria-label', st.muted ? 'Remettre le son' : 'Couper le son');
+    $('waves').toggleAttribute('hidden', st.muted); $('cross').toggleAttribute('hidden', !st.muted);
+    if (!dragging) { $('vol').value = Math.round(st.volume * 100); $('volv').textContent = Math.round(st.volume * 100) + ' %'; }
+    $('stop').textContent = st.blackout ? 'Reprendre' : 'Tout arrêter';
+    $('stop').classList.toggle('on', st.blackout);
+    tick();
+  }
+  function onState(s) {
+    if (!s || typeof s.remainingMs !== 'number') return;
+    st = s; got = Date.now(); lastSeen = Date.now(); render();
+  }
+
+  // ---------- envoi des commandes ----------
+  async function send(c, btn) {
+    if (btn) { btn.classList.add('busy'); setTimeout(() => btn.classList.remove('busy'), 4000); }
+    try {
+      if (code) await fetch(`${NTFY}/${encodeURIComponent(code)}-c`, { method: 'POST', body: JSON.stringify(c) });
+    } catch { $('ptxt').textContent = 'Envoi impossible'; }
+  }
+
+  document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => send(JSON.parse(b.dataset.c), b));
+  $('play').onclick = e => send({ cmd: st && st.running ? 'pause' : 'start' }, e.currentTarget);
+  $('mute').onclick = e => send({ cmd: 'mute', on: !(st && st.muted) }, e.currentTarget);
+  $('stop').onclick = e => send({ cmd: st && st.blackout ? 'resume' : 'stopall' }, e.currentTarget);
+  let armed;
+  $('reset').onclick = e => {
+    const b = e.currentTarget;
+    if (!b.classList.contains('confirm')) {
+      b.classList.add('confirm'); b.textContent = 'Toucher encore pour confirmer';
+      armed = setTimeout(() => { b.classList.remove('confirm'); render(); }, 3000);
+      return;
+    }
+    clearTimeout(armed); b.classList.remove('confirm'); send({ cmd: 'reset' }, b);
+  };
+  let volT, volLast = 0;
+  $('vol').oninput = () => {
+    dragging = true;
+    const v = $('vol').value / 100;
+    $('volv').textContent = $('vol').value + ' %';
+    clearTimeout(volT);
+    const gap = 700, wait = Math.max(0, gap - (Date.now() - volLast));
+    volT = setTimeout(() => { volLast = Date.now(); send({ cmd: 'volume', v, unmute: true }); }, wait);
+  };
+  $('vol').onchange = () => setTimeout(() => dragging = false, 1500);
+
+  // ---------- connexion ----------
+  function net() {
+    mode = 'net';
+    if (es) es.close();
+    try { localStorage.setItem('escape-code', code); } catch {}
+    $('foot').innerHTML = '';
+    $('foot').append('Code de la salle : ', Object.assign(document.createElement('b'), { textContent: code }), ' · ');
+    const a = Object.assign(document.createElement('a'), { href: '#', textContent: 'changer' });
+    a.onclick = e => { e.preventDefault(); es && es.close(); st = null; $('ui').hidden = true; $('setup').hidden = false; $('codein').value = code; };
+    $('foot').append(a);
+    es = new EventSource(`${NTFY}/${encodeURIComponent(code)}-s/sse`);
+    es.onopen = () => send({ cmd: 'ping' });
+    es.onmessage = e => { try { const m = JSON.parse(e.data); if (m.event === 'message') onState(JSON.parse(m.message)); } catch {} };
+    if (!st) $('sub').textContent = 'En attente de l\'écran…';
+    $('ui').hidden = false; $('setup').hidden = true;
+  }
+  // l'écran répond au « ping » quand on revient sur la page
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'net') send({ cmd: 'ping' }); });
+
+  $('setup').onsubmit = e => {
+    e.preventDefault();
+    const v = $('codein').value.trim().toLowerCase();
+    if (!/^[a-z0-9_-]{6,64}$/.test(v)) { $('codein').focus(); return; }
+    code = v; history.replaceState(null, '', '#' + code); net();
+  };
+
+  {
+    code = decodeURIComponent(location.hash.slice(1)).trim().toLowerCase();
+    if (!code) try { code = localStorage.getItem('escape-code') || ''; } catch {}
+    if (/^[a-z0-9_-]{6,64}$/.test(code)) net();
+    else { mode = 'net'; code = ''; $('setup').hidden = false; }
+  }
+}
+</script>
+</body>
+</html>
