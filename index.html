@@ -29,7 +29,7 @@
   #play { background: var(--go); border-color: var(--go); color: #04210f; font-size: 19px; min-height: 64px; }
   #play.pause { background: #f2c94c; border-color: #f2c94c; color: #2a2000; }
   #reset.confirm { background: var(--red); border-color: var(--red); }
-  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .seg button[aria-pressed=true] { background: var(--ice); border-color: var(--ice); color: #06223a; }
   .seg small { display: block; font-weight: 400; font-size: 13px; opacity: .8; }
   h2 { font-size: 13px; color: var(--mute); font-weight: 600; margin: 0 0 10px; }
@@ -98,6 +98,7 @@
         <div class="seg">
           <button id="r1" data-c='{"cmd":"room","room":1}'>Pour quelques $</button>
           <button id="r2" data-c='{"cmd":"room","room":2}'>Hiver, neige</button>
+          <button id="r3" data-c='{"cmd":"room","room":3}'>Noël, cheminée</button>
         </div>
       </section>
 
@@ -142,6 +143,7 @@
   let mode = null, code = '', st = null, got = 0, lastSeen = 0, es = null, dragging = false;
   // plusieurs écrans (un par salle) peuvent partager le même code : on les suit chacun
   const screens = new Map(); // id -> { st, got }
+  const DECORS = { 1: 'Pour quelques $', 2: 'Hiver, neige', 3: 'Noël, cheminée' };
   const ONLINE = 300000; // les écrans ne répondent qu'aux commandes et aux pings (relais ntfy.sh limité par jour)
 
   // ---------- affichage ----------
@@ -174,7 +176,7 @@
     if (!st) return;
     $('ui').hidden = false; $('setup').hidden = true;
     document.querySelectorAll('.busy').forEach(b => b.classList.remove('busy'));
-    $('sub').textContent = (st.finished ? 'Victoire' : st.blackout ? 'Écran noir' : rem() <= 0 && st.running ? 'Temps écoulé' : st.running ? 'En cours' : 'En pause') + ' · ' + (st.room === 2 ? 'Hiver, neige' : 'Pour quelques $');
+    $('sub').textContent = (st.finished ? 'Victoire' : st.blackout ? 'Écran noir' : rem() <= 0 && st.running ? 'Temps écoulé' : st.running ? 'En cours' : 'En pause') + ' · ' + (DECORS[st.room] || DECORS[1]);
     if (!$('win').classList.contains('confirm')) {
       $('win').textContent = st.finished ? 'Quitter l\'écran de victoire' : 'Victoire !';
       $('win').classList.toggle('on', !!st.finished);
@@ -187,6 +189,7 @@
     $('reset').textContent = 'Remettre à ' + fmt(st.durationMs);
     $('r1').setAttribute('aria-pressed', st.room === 1);
     $('r2').setAttribute('aria-pressed', st.room === 2);
+    $('r3').setAttribute('aria-pressed', st.room === 3);
     $('mute').setAttribute('aria-pressed', st.muted);
     $('mute').setAttribute('aria-label', st.muted ? 'Remettre le son' : 'Couper le son');
     $('waves').toggleAttribute('hidden', st.muted); $('cross').toggleAttribute('hidden', !st.muted);

@@ -9,6 +9,7 @@ cp "$here/main.js" "$here/preload.js" "$here/package.json" "$tmp/"
 mkdir "$tmp/web"
 cp "$here/web/player.html" "$tmp/web/"
 cp "$here/../fin.js" "$tmp/web/fin.js"
+cp "$here/../noel.js" "$tmp/web/noel.js"
 (cd "$tmp" && npm install --omit=dev --no-audit --no-fund --silent)
 mkdir -p "$out"
 npx -y @electron/asar pack "$tmp" "$out/app.asar"

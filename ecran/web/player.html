@@ -28,6 +28,16 @@
     transition: translate 1.2s ease, scale 1.2s ease;
   }
 
+  /* ---- décor 3 : Noël, cheminée ---- */
+  #room3 canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #c3 {
+    position: absolute; left: 0; right: 0; top: 13vh; height: 34vh; display: grid; place-items: center;
+    font-size: min(16vw, 30vh); font-weight: 600; line-height: 1; letter-spacing: .01em;
+    font-variant-numeric: tabular-nums; transition: translate 1.2s ease, scale 1.2s ease;
+  }
+  /* avec un message : le chrono descend sur le tapis, ombré pour rester lisible */
+  body.has-msg #c3 { translate: 0 59vh; scale: .4; }
+
   .pulse { animation: pulse 1s ease-in-out infinite; }
   .done { animation: blink 1s steps(2, start) infinite; }
   @keyframes pulse { 50% { transform: scale(1.035); } }
@@ -91,6 +101,11 @@
   <canvas id="front"></canvas>
 </div>
 
+<div id="room3" class="layer off">
+  <canvas id="noel"></canvas>
+  <div id="c3">45:00</div>
+</div>
+
 <div id="msg" class="layer off"><div class="panel"><p id="mtext"></p></div></div>
 
 <div id="black" class="layer off"></div>
@@ -110,7 +125,7 @@
       <div><b>Espace</b> démarrer / pause</div>
       <div><b>R</b> remettre à 45:00</div>
       <div><b>+ / −</b> ajouter / retirer 1 min</div>
-      <div><b>1 / 2</b> décor « Pour quelques $ » / « Hiver, neige »</div>
+      <div><b>1 / 2 / 3</b> décor « Pour quelques $ » / « Hiver, neige » / « Noël, cheminée »</div>
       <div><b>M</b> couper / remettre le son</div>
       <div><b>↑ / ↓</b> volume</div>
       <div><b>N</b> tout arrêter / reprendre</div>
@@ -125,10 +140,11 @@
 </div>
 
 <script src="fin.js"></script>
+<script src="noel.js"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
-  const v = $('v'), c1 = $('c1'), c2 = $('c2');
+  const v = $('v'), c1 = $('c1'), c2 = $('c2'), c3 = $('c3');
   let st = null;
 
   // ---------- chrono ----------
@@ -153,9 +169,15 @@
     c2.style.textShadow = red
       ? `0 0 3vh rgba(255,40,30,${mix(.15, .6, k)}), 0 0 12vh rgba(255,30,20,${mix(.1, .45, k)})`
       : '0 0 4vh rgba(170,220,255,.35), 0 0 14vh rgba(120,190,255,.25)';
+    // décor 3 : chiffres crème dorée, lueur chaude
+    if (c3.textContent !== txt) c3.textContent = txt;
+    c3.style.color = `rgba(255,${Math.round(mix(240, 70, k))},${Math.round(mix(205, 55, k))},${curMsg ? .95 : mix(.86, .95, k)})`;
+    c3.style.textShadow = curMsg
+      ? '0 0 1.5vh rgba(0,0,0,.95), 0 0 4vh rgba(0,0,0,.9), 0 0 8vh rgba(0,0,0,.8)'
+      : red ? `0 .5vh 2vh rgba(0,0,0,.6), 0 0 6vh rgba(255,40,20,${mix(.2, .6, k)})` : '0 .5vh 2vh rgba(0,0,0,.6), 0 0 7vh rgba(255,170,80,.35)';
     const done = r <= 0 && st && st.running;
     const last = r > 0 && r <= 60000 && st && st.running;
-    for (const el of [c1, c2]) { el.classList.toggle('done', done); el.classList.toggle('pulse', last); }
+    for (const el of [c1, c2, c3]) { el.classList.toggle('done', done); el.classList.toggle('pulse', last); }
   }
   setInterval(paint, 100);
 
@@ -190,6 +212,8 @@
     else if (!v.paused) v.pause();
     if (st.room === 2) wind();
     if (windGain) windGain.gain.setTargetAtTime(st.room === 2 ? vol * .45 * duck : 0, ac.currentTime, .3);
+    // décor 3 : feu qui crépite + « Mon beau sapin » en accéléré
+    if (st.room === 3 || ac) EscapeNoel.audio(audio(), vol * duck, st.room === 3 && !st.blackout && !st.finished);
   }
 
   // carillon d'indice : arpège clair, joué 3 fois pour attirer le regard vers l'écran
@@ -221,6 +245,7 @@
     st = s;
     $('room1').classList.toggle('off', s.room !== 1);
     $('room2').classList.toggle('off', s.room !== 2);
+    $('room3').classList.toggle('off', s.room !== 3);
     $('black').classList.toggle('off', !s.blackout);
     sound(); paint();
     showMsg(s.message || '', first); first = false;
@@ -292,7 +317,7 @@
     const map = {
       ' ': { cmd: 'toggle' }, r: { cmd: 'reset' }, R: { cmd: 'reset' },
       '+': { cmd: 'add', sec: 60 }, '-': { cmd: 'add', sec: -60 },
-      '1': { cmd: 'room', room: 1 }, '&': { cmd: 'room', room: 1 }, '2': { cmd: 'room', room: 2 }, 'é': { cmd: 'room', room: 2 },
+      '1': { cmd: 'room', room: 1 }, '&': { cmd: 'room', room: 1 }, '2': { cmd: 'room', room: 2 }, 'é': { cmd: 'room', room: 2 }, '3': { cmd: 'room', room: 3 }, '"': { cmd: 'room', room: 3 },
       m: { cmd: 'mute' }, M: { cmd: 'mute' },
       ArrowUp: { cmd: 'volume', v: Math.min(1, vol + .1), unmute: true }, ArrowDown: { cmd: 'volume', v: Math.max(0, vol - .1) },
       n: { cmd: st && st.blackout ? 'resume' : 'stopall' }, N: { cmd: st && st.blackout ? 'resume' : 'stopall' },
@@ -468,6 +493,9 @@
     bx.globalAlpha = fx.globalAlpha = 1;
   }
   requestAnimationFrame(frame);
+
+  // ---------- décor 3 : Noël, cheminée (noel.js) ----------
+  EscapeNoel.init({ state: () => st, rem });
 }
 </script>
 </body>

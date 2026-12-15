@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Aperçu du décor « Noël, cheminée »</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Bahnschrift, "Segoe UI", system-ui, sans-serif; }
+  #noel { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #c3 {
+    position: fixed; left: 0; right: 0; top: 13vh; height: 34vh; display: grid; place-items: center;
+    font-size: min(16vw, 30vh); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+    color: rgba(255,240,205,.88); text-shadow: 0 .5vh 2vh rgba(0,0,0,.6), 0 0 7vh rgba(255,170,80,.35);
+  }
+  #ctl {
+    position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; padding: 14px; border-radius: 14px;
+    background: rgba(10,12,16,.82); color: #eef3f8; font: 15px/1.4 system-ui, sans-serif; width: 270px;
+  }
+  #ctl p { margin: 0; color: #9aa7b6; font-size: 13px; }
+  #ctl button { font: inherit; font-weight: 600; padding: 10px; border-radius: 10px; border: 0; cursor: pointer; background: #2a3342; color: #eef3f8; }
+  #ctl button.on { background: #ffd76a; color: #3a2600; }
+  #ctl .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+</style>
+</head>
+<body>
+<canvas id="noel"></canvas>
+<div id="c3">30:00</div>
+<div id="ctl">
+  <b>Décor « Noël, cheminée »</b>
+  <p>Aperçu de l'écran. Le son (feu qui crépite et « Mon beau sapin ») accélère pendant les 10 dernières minutes.</p>
+  <button id="snd">Mettre le son</button>
+  <div class="row">
+    <button data-m="30">30 min</button><button data-m="5">5 min</button><button data-m="1">1 min</button>
+  </div>
+</div>
+<script src="noel.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  let endAt = Date.now() + 30 * 60000, sound = false, ac = null;
+  const rem = () => Math.max(0, endAt - Date.now());
+  const st = { room: 3, blackout: false };
+  EscapeNoel.init({ state: () => st, rem });
+  setInterval(() => { const t = Math.ceil(rem() / 1000); $('c3').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }, 200);
+  $('snd').onclick = () => {
+    sound = !sound; ac = ac || new AudioContext(); ac.resume();
+    EscapeNoel.audio(ac, sound ? .8 : 0, true);
+    $('snd').textContent = sound ? 'Couper le son' : 'Mettre le son'; $('snd').classList.toggle('on', sound);
+  };
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { endAt = Date.now() + b.dataset.m * 60000; });
+</script>
+</body>
+</html>

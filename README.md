@@ -3,6 +3,7 @@
 - `index.html` : la télécommande (téléphone) : chrono, décor, son, message, écran de victoire.
 - `fin.js` : l'écran de victoire (« Bravo, vous avez réussi ! », temps en min et s, décor de Noël, Jingle Bells joué par le navigateur, sans fichier son).
 - `fin.html` : aperçu de l'écran de victoire, pour l'essayer dans un navigateur.
+- `noel.js` : le décor 3 « Noël, cheminée » (salon, feu qui crépite, sapin, chaussettes, guirlande, cadeaux) et son ambiance sonore : « Mon beau sapin » en accéléré, encore plus vite pendant les 10 dernières minutes. `noel.html` : son aperçu.
 - `ecran/` : le code de l'appli Windows « Ecran Escape Game » (Electron) ; `ecran/dist/app.asar` est l'appli prête à installer.
 
 Les commandes passent par le relais ntfy.sh, avec le code de salle affiché sur l'écran.
@@ -30,7 +31,7 @@ Bouton **Victoire !** de la télécommande (deux appuis) ou touche **V** sur le 
 
 ## Commandes (sujet `<code>-c`)
 
-`start`, `pause`, `toggle`, `reset`, `add` (`sec`), `set` (`ms`), `room` (`room`), `mute` (`on`), `volume` (`v`, `unmute`), `msg` (`text`), `msgclear`, `stopall`, `resume`, `ping`, `finish`, `unfinish`.
+`start`, `pause`, `toggle`, `reset`, `add` (`sec`), `set` (`ms`), `room` (`room` : 1 « Pour quelques $ », 2 « Hiver, neige », 3 « Noël, cheminée »), `mute` (`on`), `volume` (`v`, `unmute`), `msg` (`text`), `msgclear`, `stopall`, `resume`, `ping`, `finish`, `unfinish`.
 
 L'écran publie son état sur `<code>-s` : `remainingMs, durationMs, running, room, muted, volume, blackout, message, t, id, finished, elapsedMs, lastCmd`. Il ne publie qu'après une commande ou un `ping` (aucun signe de vie périodique) : ntfy.sh limite le nombre de messages par jour et par adresse IP, et les PC des salles partagent la même adresse. La télécommande ouverte envoie un `ping` après 4 min sans nouvelles. Les écrans écoutent aussi ce sujet pour se recaler : celui dont la dernière commande est la plus récente fait foi ; à égalité, celui qui a le plus petit `id`.
 

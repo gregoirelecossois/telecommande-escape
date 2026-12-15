@@ -1,6 +1,6 @@
 // Écran Escape Game — processus principal
 // - garde l'état du chrono (source de vérité)
-// - affiche l'écran joueur (vidéo / salle 2)
+// - affiche l'écran joueur (décors : vidéo / hiver / Noël)
 // - écoute la télécommande : en Wi-Fi local (HTTP) et par Internet (relais ntfy.sh)
 // - deux salles : deux PC avec le même code de salle appliquent les mêmes commandes
 //   et se recalent l'un sur l'autre (un PC allumé en cours de partie reprend le chrono)
@@ -52,6 +52,7 @@ function videoPath() {
 }
 
 // ---------- état du chrono ----------
+const ROOMS = [1, 2, 3]; // décors : 1 « Pour quelques $ » (vidéo), 2 « Hiver, neige », 3 « Noël, cheminée »
 let s;
 const DUR = () => cfg.dureeMinutes * 60000;
 function freshState() {
@@ -103,7 +104,7 @@ function applyCmd(c, when = Date.now()) {
       if (s.running) s.endAt = Date.now() + v; else s.remainingMs = v;
       break;
     }
-    case 'room': s.room = Number(c.room) === 2 ? 2 : 1; break;
+    case 'room': s.room = ROOMS.includes(Number(c.room)) ? Number(c.room) : 1; break;
     case 'mute': s.muted = typeof c.on === 'boolean' ? c.on : !s.muted; break;
     case 'volume': s.volume = Math.max(0, Math.min(1, Number(c.v))); if (s.volume > 0 && c.unmute) s.muted = false; break;
     case 'stopall': pause(); s.blackout = true; break;
@@ -220,7 +221,7 @@ function adopt(p) {
   Object.assign(s, {
     running: !!p.running, remainingMs: Math.max(0, p.remainingMs), endAt: p.running ? now + Math.max(0, p.remainingMs) : null,
     elapsedMs: p.elapsedMs || 0, runAt: p.running ? now : null,
-    room: p.room === 2 ? 2 : 1, muted: !!p.muted, volume: typeof p.volume === 'number' ? p.volume : s.volume,
+    room: ROOMS.includes(p.room) ? p.room : 1, muted: !!p.muted, volume: typeof p.volume === 'number' ? p.volume : s.volume,
     blackout: !!p.blackout, message: p.message || '', finished: !!p.finished, lastCmd: p.lastCmd,
   });
   changed(false);
