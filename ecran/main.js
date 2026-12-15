@@ -239,8 +239,9 @@ function publishStatus() {
     } catch {}
   }, wait);
 }
-// signe de vie toutes les 2 min (le téléphone calcule le chrono lui-même entre deux messages)
-setInterval(() => publishStatus(), 120000);
+// Pas de signe de vie périodique : ntfy.sh limite le nombre de messages par jour et par adresse IP,
+// et les PC des salles sortent sur Internet par la même adresse. L'écran ne publie son état qu'après
+// une commande ou un « ping » ; la télécommande ouverte envoie un ping après 4 min sans nouvelles.
 
 // ---------- fenêtre ----------
 let win;

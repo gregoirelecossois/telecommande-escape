@@ -142,7 +142,7 @@
   let mode = null, code = '', st = null, got = 0, lastSeen = 0, es = null, dragging = false;
   // plusieurs écrans (un par salle) peuvent partager le même code : on les suit chacun
   const screens = new Map(); // id -> { st, got }
-  const ONLINE = 150000;
+  const ONLINE = 300000; // les écrans ne répondent qu'aux commandes et aux pings (relais ntfy.sh limité par jour)
 
   // ---------- affichage ----------
   const remOf = (s, g) => !s ? 0 : s.running ? Math.max(0, s.remainingMs - (Date.now() - g)) : s.remainingMs;
@@ -273,6 +273,13 @@
   }
   // l'écran répond au « ping » quand on revient sur la page
   document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'net') send({ cmd: 'ping' }); });
+  // les écrans n'envoient rien d'eux-mêmes : si on n'a rien reçu depuis 4 min, un ping les fait répondre.
+  // Pendant la partie, chaque commande les fait déjà répondre : peu de pings, pour rester sous la limite de ntfy.sh.
+  let lastPing = 0;
+  setInterval(() => {
+    if (document.hidden || mode !== 'net' || !code) return;
+    if (Date.now() - lastSeen > 240000 && Date.now() - lastPing > 240000) { lastPing = Date.now(); send({ cmd: 'ping' }); }
+  }, 20000);
 
   $('setup').onsubmit = e => {
     e.preventDefault();
