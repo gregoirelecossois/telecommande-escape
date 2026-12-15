@@ -1,0 +1,10 @@
+{
+  "name": "ecran-escape-game",
+  "productName": "Ecran Escape Game",
+  "version": "1.0.0",
+  "description": "Écran de fond d'escape game : vidéo en boucle + chrono télécommandé",
+  "main": "main.js",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

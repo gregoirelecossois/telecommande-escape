@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Écran Escape Game</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
+  body { font-family: Bahnschrift, "Segoe UI Variable Display", "Segoe UI", sans-serif; color: #fff; }
+  .layer { position: fixed; inset: 0; transition: opacity 1.6s ease; }
+  .off { opacity: 0; pointer-events: none; }
+
+  /* ---- salle 1 : vidéo ---- */
+  #v { width: 100%; height: 100%; object-fit: cover; background: #000; }
+  #plate {
+    position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%);
+    padding: .5vh 3.2vw .9vh; border-radius: 2.4vh;
+    background: rgba(0, 0, 0, .58); backdrop-filter: blur(10px);
+    box-shadow: 0 1vh 5vh rgba(0, 0, 0, .5);
+  }
+  #c1 { font-size: 17vh; font-weight: 700; line-height: 1; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+
+  /* ---- salle 2 : hiver ---- */
+  #room2 canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #c2 {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: min(27vw, 58vh); font-weight: 600; letter-spacing: .01em; line-height: 1;
+    font-variant-numeric: tabular-nums; padding-bottom: 6vh;
+    transition: translate 1.2s ease, scale 1.2s ease;
+  }
+
+  .pulse { animation: pulse 1s ease-in-out infinite; }
+  .done { animation: blink 1s steps(2, start) infinite; }
+  @keyframes pulse { 50% { transform: scale(1.035); } }
+  @keyframes blink { to { visibility: hidden; } }
+
+  /* ---- message écrit à l'écran ---- */
+  #msg { z-index: 4; display: flex; justify-content: center; align-items: flex-start; padding-top: 7vh; pointer-events: none; }
+  #msg .panel {
+    max-width: 84vw; max-height: 54vh; overflow: hidden; padding: 3vh 4vw;
+    background: rgba(6, 12, 22, .74); backdrop-filter: blur(12px);
+    border: 1px solid rgba(190, 225, 255, .22); border-radius: 3vh;
+    box-shadow: 0 2vh 8vh rgba(0, 0, 0, .55);
+    transform: translateY(-2vh) scale(.97); transition: transform .8s ease;
+  }
+  #msg:not(.off) .panel { transform: none; }
+  #msg .panel.ring { animation: ring 1.2s ease-out 3; }
+  @keyframes ring {
+    0% { box-shadow: 0 2vh 8vh rgba(0, 0, 0, .55), 0 0 0 0 rgba(143, 211, 255, .85); border-color: rgba(190, 225, 255, .9); }
+    100% { box-shadow: 0 2vh 8vh rgba(0, 0, 0, .55), 0 0 0 4vh rgba(143, 211, 255, 0); border-color: rgba(190, 225, 255, .22); }
+  }
+  #mtext { margin: 0; font-weight: 500; line-height: 1.22; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; color: #f4f8ff; text-shadow: 0 .3vh 1.5vh rgba(0, 0, 0, .6); }
+  #mtext .rest { color: transparent; text-shadow: none; }
+  #mtext .caret { display: inline-block; width: .08em; height: 1em; margin: 0 -.04em; vertical-align: -.12em; background: #9fd8ff; animation: blink .9s steps(2, start) infinite; }
+  /* salle 2 : le chrono descend et rétrécit pour laisser la place au message */
+  body.has-msg #c2 { translate: 0 25vh; scale: .55; }
+
+  #black { background: #000; z-index: 5; }
+
+  /* ---- aide de démarrage ---- */
+  #info {
+    z-index: 10; display: grid; place-items: center; background: rgba(4, 10, 18, .86);
+    font-family: "Segoe UI", sans-serif; cursor: default;
+  }
+  #info .card { width: min(1100px, 92vw); }
+  #info h1 { font: 600 40px/1.1 Bahnschrift, sans-serif; margin: 0 0 6px; }
+  #info p { margin: 0 0 22px; color: #b9c7d6; font-size: 18px; }
+  #info .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+  #info .box { background: rgba(255, 255, 255, .06); border-radius: 18px; padding: 22px; display: grid; grid-template-columns: auto 1fr; column-gap: 28px; align-items: center; font-size: 20px; }
+  #info .box h2 { grid-column: 1 / -1; }
+  #info .box code { font-size: 30px; }
+  #info h2 { font-size: 20px; margin: 0 0 10px; display: flex; align-items: center; gap: 10px; }
+  #info img { width: 240px; height: 240px; border-radius: 10px; background: #fff; display: block; margin: 8px 0 10px; }
+  #info code { font-size: 18px; color: #fff; word-break: break-all; }
+  #info .dot { width: 12px; height: 12px; border-radius: 50%; background: #e5484d; display: inline-block; }
+  #info .dot.ok { background: #30c46b; }
+  #info .keys { margin-top: 24px; color: #b9c7d6; font-size: 15px; columns: 2; column-gap: 40px; }
+  #info .keys b { color: #fff; display: inline-block; min-width: 72px; }
+  #info small { color: #8496a8; display: block; margin-top: 18px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="room1" class="layer">
+  <video id="v" loop playsinline preload="auto"></video>
+  <div id="plate"><div id="c1">45:00</div></div>
+</div>
+
+<div id="room2" class="layer off">
+  <canvas id="sky"></canvas>
+  <canvas id="back"></canvas>
+  <div id="c2">45:00</div>
+  <canvas id="front"></canvas>
+</div>
+
+<div id="msg" class="layer off"><div class="panel"><p id="mtext"></p></div></div>
+
+<div id="black" class="layer off"></div>
+
+<div id="info" class="layer off">
+  <div class="card">
+    <h1>Télécommande de l'écran</h1>
+    <p><span id="how">Ouvre la télécommande sur ton téléphone (4G ou n'importe quel réseau) et saisis le code ci-dessous.</span> Cette aide disparaît au démarrage du chrono (touche H pour la rouvrir).</p>
+    <div class="cols">
+      <div class="box">
+        <h2><span class="dot" id="dNet"></span><span id="net">Connexion à Internet…</span></h2>
+        <img id="qNet" alt="">
+        <div>Code de la salle :<br><code id="code"></code></div>
+      </div>
+    </div>
+    <div class="keys">
+      <div><b>Espace</b> démarrer / pause</div>
+      <div><b>R</b> remettre à 45:00</div>
+      <div><b>+ / −</b> ajouter / retirer 1 min</div>
+      <div><b>1 / 2</b> salle 1 / salle 2</div>
+      <div><b>M</b> couper / remettre le son</div>
+      <div><b>↑ / ↓</b> volume</div>
+      <div><b>N</b> tout arrêter / reprendre</div>
+      <div><b>D</b> changer d'écran</div>
+      <div><b>F11</b> plein écran</div>
+      <div><b>Suppr</b> effacer le message</div>
+      <div><b>V</b> victoire / la quitter</div>
+      <div><b>Ctrl+Q</b> quitter</div>
+    </div>
+    <small id="cfg"></small>
+  </div>
+</div>
+
+<script src="fin.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const v = $('v'), c1 = $('c1'), c2 = $('c2');
+  let st = null;
+
+  // ---------- chrono ----------
+  const rem = () => !st ? 0 : st.running ? Math.max(0, st.remainingMs - (Date.now() - st.t)) : st.remainingMs;
+  const fmt = ms => {
+    const t = Math.ceil(ms / 1000), m = Math.floor(t / 60), s = t % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  };
+  // blanc → rouge sur les 10 dernières minutes
+  const mix = (a, b, k) => a + (b - a) * k;
+  function paint() {
+    const r = rem(), txt = fmt(r);
+    const k = Math.max(0, Math.min(1, 1 - r / 600000));
+    const red = r <= 600000;
+    // salle 1 : chiffres pleins
+    if (c1.textContent !== txt) c1.textContent = txt;
+    c1.style.color = `rgb(255,${Math.round(mix(255, 70, k))},${Math.round(mix(255, 60, k))})`;
+    // salle 2 : chiffres translucides
+    if (c2.textContent !== txt) c2.textContent = txt;
+    const a = curMsg ? mix(.82, .9, k) : mix(.30, .62, k); // plus opaque quand il est réduit sous un message
+    c2.style.color = `rgba(255,${Math.round(mix(255, 60, k))},${Math.round(mix(255, 55, k))},${a})`;
+    c2.style.textShadow = red
+      ? `0 0 3vh rgba(255,40,30,${mix(.15, .6, k)}), 0 0 12vh rgba(255,30,20,${mix(.1, .45, k)})`
+      : '0 0 4vh rgba(170,220,255,.35), 0 0 14vh rgba(120,190,255,.25)';
+    const done = r <= 0 && st && st.running;
+    const last = r > 0 && r <= 60000 && st && st.running;
+    for (const el of [c1, c2]) { el.classList.toggle('done', done); el.classList.toggle('pulse', last); }
+  }
+  setInterval(paint, 100);
+
+  // ---------- son ----------
+  let ac, windGain, duckUntil = 0;
+  const audio = () => ac || (ac = new AudioContext());
+  function wind() {
+    if (windGain) return;
+    audio();
+    const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; } // bruit brun
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = .8;
+    const lfo = ac.createOscillator(); lfo.frequency.value = .07;
+    const lfoAmt = ac.createGain(); lfoAmt.gain.value = 260;
+    lfo.connect(lfoAmt).connect(bp.frequency);
+    const swell = ac.createGain(); swell.gain.value = .7;
+    const lfo2 = ac.createOscillator(); lfo2.frequency.value = .11;
+    const lfo2Amt = ac.createGain(); lfo2Amt.gain.value = .3;
+    lfo2.connect(lfo2Amt).connect(swell.gain);
+    windGain = ac.createGain(); windGain.gain.value = 0;
+    src.connect(bp).connect(swell).connect(windGain).connect(ac.destination);
+    src.start(); lfo.start(); lfo2.start();
+  }
+  function sound() {
+    if (!st) return;
+    const vol = st.muted || st.blackout || st.finished ? 0 : st.volume; // écran de victoire : seule sa musique joue
+    const duck = Date.now() < duckUntil ? .25 : 1; // fond sonore baissé pendant le carillon d'un indice
+    v.volume = vol * duck; v.muted = vol === 0;
+    if (st.room === 1 && !st.blackout && !st.finished) { if (v.paused) v.play().catch(() => {}); }
+    else if (!v.paused) v.pause();
+    if (st.room === 2) wind();
+    if (windGain) windGain.gain.setTargetAtTime(st.room === 2 ? vol * .45 * duck : 0, ac.currentTime, .3);
+  }
+
+  // carillon d'indice : arpège clair, joué 3 fois pour attirer le regard vers l'écran
+  function chime() {
+    if (!st || st.muted || st.blackout) return;
+    const ctx = audio(); ctx.resume();
+    const level = Math.max(st.volume, .5) * .32;
+    const out = ctx.createGain(); out.gain.value = level; out.connect(ctx.destination);
+    const bell = (f, t) => {
+      for (const [mult, amp, dur] of [[1, 1, 1.6], [2.01, .35, .7], [3.98, .12, .35]]) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f * mult;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + .006);
+        g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+        o.connect(g).connect(out); o.start(t); o.stop(t + dur + .05);
+      }
+    };
+    const t0 = ctx.currentTime + .05;
+    for (let r = 0; r < 3; r++) [1047, 1319, 1568, 2093].forEach((f, i) => bell(f, t0 + r * 1.2 + i * .11));
+    duckUntil = Date.now() + 4200; sound();
+    setTimeout(sound, 4300);
+    const panel = $('msg').querySelector('.panel');
+    panel.classList.remove('ring'); void panel.offsetWidth; panel.classList.add('ring');
+  }
+
+  // ---------- état reçu du processus principal ----------
+  ecran.onState(s => {
+    if (s.running && (!st || !st.running)) hideInfo(); // partie lancée (ou reprise après redémarrage) : pas d'aide
+    st = s;
+    $('room1').classList.toggle('off', s.room !== 1);
+    $('room2').classList.toggle('off', s.room !== 2);
+    $('black').classList.toggle('off', !s.blackout);
+    sound(); paint();
+    showMsg(s.message || '', first); first = false;
+    // écran de victoire (« Bravo, vous avez réussi ! », temps, Jingle Bells)
+    if (s.finished && !s.blackout) { hideInfo(); EscapeFin.show(s.elapsedMs || 0, { volume: s.volume, muted: s.muted }); }
+    else EscapeFin.hide();
+    EscapeFin.setVolume(s.volume, s.muted);
+  });
+
+  // ---------- message écrit à l'écran (effet machine à écrire) ----------
+  let curMsg = '', typeTimer, clearTimer, first = true;
+  function fitMsg(text) {
+    const m = $('mtext'), panel = m.parentElement;
+    m.textContent = text;
+    let size = 9; // en vh : on réduit jusqu'à ce que tout tienne dans le cadre
+    do { m.style.fontSize = size + 'vh'; size -= .25; }
+    while (size > 2.5 && (panel.scrollHeight > panel.clientHeight + 1 || m.scrollWidth > m.clientWidth + 1));
+  }
+  function showMsg(text, silent) {
+    if (text === curMsg) return;
+    curMsg = text;
+    clearInterval(typeTimer); clearTimeout(clearTimer);
+    const layer = $('msg'), m = $('mtext');
+    if (!text) {
+      layer.classList.add('off'); document.body.classList.remove('has-msg');
+      clearTimer = setTimeout(() => { if (!curMsg) m.textContent = ''; }, 1700);
+      return;
+    }
+    layer.classList.remove('off'); document.body.classList.add('has-msg');
+    fitMsg(text);
+    if (!silent) chime(); // pas de carillon quand on retrouve un message après un redémarrage
+    // le texte entier est posé (invisible) pour que la mise en page ne bouge pas pendant la frappe
+    const chars = [...text], step = Math.max(18, Math.min(55, 3500 / chars.length));
+    const typed = document.createElement('span'), caret = document.createElement('span'), rest = document.createElement('span');
+    caret.className = 'caret'; rest.className = 'rest';
+    m.replaceChildren(typed, caret, rest);
+    let i = 0;
+    const draw = () => { typed.textContent = chars.slice(0, i).join(''); rest.textContent = chars.slice(i).join(''); };
+    draw();
+    typeTimer = setInterval(() => {
+      i++; draw();
+      if (i >= chars.length) { clearInterval(typeTimer); setTimeout(() => caret.remove(), 1500); }
+    }, step);
+  }
+  ecran.video().then(u => { v.src = u; sound(); });
+
+  // ---------- aide / QR codes ----------
+  let infoTimer;
+  function showInfo(ms) {
+    $('info').classList.remove('off'); document.body.style.cursor = 'default';
+    clearTimeout(infoTimer);
+    if (ms) infoTimer = setTimeout(hideInfo, ms);
+  }
+  function hideInfo() { $('info').classList.add('off'); document.body.style.cursor = 'none'; }
+  ecran.onInfo(i => {
+    $('dNet').classList.toggle('ok', i.ntfyOk);
+    $('net').textContent = i.ntfyOk ? 'Prêt : télécommande par Internet' : 'Pas de connexion Internet (nouvel essai toutes les 5 s)';
+    $('how').textContent = i.qr ? 'Scanne le QR code avec ton téléphone (4G ou n\'importe quel réseau).' : 'Ouvre la télécommande sur ton téléphone (4G ou n\'importe quel réseau) et saisis le code ci-dessous.';
+    $('qNet').src = i.qr || ''; $('qNet').style.display = i.qr ? '' : 'none';
+    $('code').textContent = i.code;
+    $('cfg').textContent = 'Réglages (durée, vidéo, adresse de la télécommande en ligne) : ' + i.cfgFile
+      + (i.packaged ? '. Deuxième salle : copie tout ce dossier sur l\'autre PC, il aura le même code et le même chrono.' : '');
+  });
+  showInfo(45000);
+
+  // ---------- clavier (secours sur le PC) ----------
+  addEventListener('keydown', e => {
+    const k = e.key, vol = st ? st.volume : .8;
+    const map = {
+      ' ': { cmd: 'toggle' }, r: { cmd: 'reset' }, R: { cmd: 'reset' },
+      '+': { cmd: 'add', sec: 60 }, '-': { cmd: 'add', sec: -60 },
+      '1': { cmd: 'room', room: 1 }, '&': { cmd: 'room', room: 1 }, '2': { cmd: 'room', room: 2 }, 'é': { cmd: 'room', room: 2 },
+      m: { cmd: 'mute' }, M: { cmd: 'mute' },
+      ArrowUp: { cmd: 'volume', v: Math.min(1, vol + .1), unmute: true }, ArrowDown: { cmd: 'volume', v: Math.max(0, vol - .1) },
+      n: { cmd: st && st.blackout ? 'resume' : 'stopall' }, N: { cmd: st && st.blackout ? 'resume' : 'stopall' },
+      Delete: { cmd: 'msgclear' },
+      v: { cmd: st && st.finished ? 'unfinish' : 'finish' }, V: { cmd: st && st.finished ? 'unfinish' : 'finish' },
+    };
+    if (k === 'h' || k === 'H') { $('info').classList.contains('off') ? (ecran.askInfo(), showInfo()) : hideInfo(); return; }
+    if (map[k]) { ecran.cmd(map[k]); e.preventDefault(); }
+  });
+  addEventListener('mousemove', () => {
+    document.body.style.cursor = 'default';
+    clearTimeout(window._cur); window._cur = setTimeout(() => { if ($('info').classList.contains('off')) document.body.style.cursor = 'none'; }, 2000);
+  });
+
+  // ---------- salle 2 : nuit d'hiver et neige ----------
+  const sky = $('sky'), back = $('back'), front = $('front');
+  const sx = sky.getContext('2d'), bx = back.getContext('2d'), fx = front.getContext('2d');
+  let W = 0, H = 0, scene = null, stars = [], flakes = [], sprites = [];
+
+  // générateur pseudo-aléatoire stable (même paysage à chaque lancement)
+  const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  function sprite(r, blur) {
+    const c = document.createElement('canvas'), s = Math.ceil(r * 2 + blur * 2 + 2);
+    c.width = c.height = s;
+    const g = c.getContext('2d'), m = s / 2;
+    const rg = g.createRadialGradient(m, m, 0, m, m, r + blur);
+    rg.addColorStop(0, 'rgba(255,255,255,1)');
+    rg.addColorStop(r / (r + blur) * .55, 'rgba(240,248,255,.9)');
+    rg.addColorStop(1, 'rgba(230,242,255,0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(m, m, r + blur, 0, 7); g.fill();
+    return c;
+  }
+  function crystal(r) {
+    const c = document.createElement('canvas'), s = Math.ceil(r * 2.4);
+    c.width = c.height = s;
+    const g = c.getContext('2d'); g.translate(s / 2, s / 2);
+    g.strokeStyle = 'rgba(245,250,255,.95)'; g.lineCap = 'round'; g.lineWidth = Math.max(1.2, r / 9);
+    g.shadowColor = 'rgba(200,230,255,.9)'; g.shadowBlur = r / 3;
+    for (let i = 0; i < 6; i++) {
+      g.rotate(Math.PI / 3);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -r);
+      for (const p of [.45, .7]) { g.moveTo(0, -r * p); g.lineTo(-r * .22, -r * (p + .18)); g.moveTo(0, -r * p); g.lineTo(r * .22, -r * (p + .18)); }
+      g.stroke();
+    }
+    return c;
+  }
+
+  function buildScene() {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), R = rng(7);
+    // ciel
+    const sg = g.createLinearGradient(0, 0, 0, H);
+    sg.addColorStop(0, '#040a17'); sg.addColorStop(.45, '#0b2238'); sg.addColorStop(.75, '#1d4660'); sg.addColorStop(1, '#3b6a82');
+    g.fillStyle = sg; g.fillRect(0, 0, W, H);
+    // lune
+    const mx = W * .8, my = H * .17, mr = H * .055;
+    const halo = g.createRadialGradient(mx, my, mr * .8, mx, my, mr * 6);
+    halo.addColorStop(0, 'rgba(210,230,255,.28)'); halo.addColorStop(1, 'rgba(210,230,255,0)');
+    g.fillStyle = halo; g.fillRect(0, 0, W, H * .6);
+    g.fillStyle = '#eef4fb'; g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill();
+    g.fillStyle = 'rgba(180,200,220,.35)';
+    for (const [dx, dy, rr] of [[-.3, -.2, .22], [.25, .15, .16], [-.05, .35, .12], [.35, -.3, .09]]) { g.beginPath(); g.arc(mx + dx * mr, my + dy * mr, rr * mr, 0, 7); g.fill(); }
+    // montagnes
+    const ridge = (base, amp, col, snow, seed) => {
+      const r = rng(seed), pts = [];
+      let x = 0; while (x <= W + 60) { pts.push([x, base - r() * amp]); x += W * (.04 + r() * .06); }
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, H);
+      pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(W, H); g.fill();
+      if (snow) { // calotte neigeuse qui suit les deux pentes de chaque sommet
+        g.fillStyle = snow;
+        for (let i = 1; i < pts.length - 1; i++) {
+          const [x0, y0] = pts[i], [xa, ya] = pts[i - 1], [xb, yb] = pts[i + 1];
+          if (y0 > ya || y0 > yb) continue;
+          const at = (p, f) => [x0 + (p[0] - x0) * f, y0 + (p[1] - y0) * f];
+          const a1 = at(pts[i - 1], .22), a2 = at(pts[i - 1], .12), b1 = at(pts[i + 1], .22), b2 = at(pts[i + 1], .12);
+          g.beginPath(); g.moveTo(x0, y0); g.lineTo(...b1);
+          g.lineTo(b2[0] - 4, b2[1] + amp * .05); g.lineTo(x0, y0 + amp * .09);
+          g.lineTo(a2[0] + 4, a2[1] + amp * .05); g.lineTo(...a1); g.fill();
+        }
+      }
+    };
+    ridge(H * .62, H * .26, '#1a3a52', 'rgba(220,235,248,.55)', 3);
+    ridge(H * .72, H * .16, '#112b3f', 'rgba(210,228,245,.35)', 11);
+    // sol enneigé
+    const gg = g.createLinearGradient(0, H * .78, 0, H);
+    gg.addColorStop(0, '#9fbdd2'); gg.addColorStop(1, '#e4eff7');
+    g.fillStyle = gg; g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W; x += 20) g.lineTo(x, H * .84 + Math.sin(x / W * 7) * H * .02 + Math.sin(x / W * 17 + 2) * H * .008);
+    g.lineTo(W, H); g.fill();
+    // sapins
+    const pine = (x, y, h, col, snow) => {
+      const w = h * .42, tiers = 4;
+      g.fillStyle = '#0a1520'; g.fillRect(x - w * .05, y - h * .1, w * .1, h * .12);
+      for (let t = 0; t < tiers; t++) {
+        const ty = y - h * .08 - t * h * .22, tw = w * (1 - t * .2), th = h * .36;
+        g.fillStyle = col; g.beginPath(); g.moveTo(x, ty - th); g.lineTo(x + tw / 2, ty); g.lineTo(x - tw / 2, ty); g.fill();
+        g.fillStyle = snow; g.beginPath();
+        g.moveTo(x, ty - th); g.lineTo(x + tw * .26, ty - th * .45); g.lineTo(x + tw * .1, ty - th * .5);
+        g.lineTo(x - tw * .05, ty - th * .42); g.lineTo(x - tw * .24, ty - th * .5); g.fill();
+        g.fillRect(x - tw / 2, ty - 2, tw, 3);
+      }
+    };
+    for (let i = 0; i < 46; i++) { const x = R() * W; pine(x, H * (.8 + R() * .03), H * (.1 + R() * .06), '#132a3a', 'rgba(200,222,240,.45)'); }
+    for (let i = 0; i < 16; i++) {
+      let x = R() * W; if (x > W * .22 && x < W * .78) x = R() < .5 ? R() * W * .2 : W * .8 + R() * W * .2; // laisser le centre dégagé pour le chrono
+      pine(x, H * (.93 + R() * .06), H * (.26 + R() * .16), '#08131c', 'rgba(230,240,250,.85)');
+    }
+    scene = c;
+    // étoiles
+    const r2 = rng(42); stars = [];
+    for (let i = 0; i < 180; i++) stars.push({ x: r2() * W, y: r2() * H * .55, r: r2() * 1.3 + .3, p: r2() * 6.28, s: .5 + r2() * 1.5 });
+  }
+
+  function makeFlakes() {
+    const n = Math.round(W * H / 6000);
+    flakes = [];
+    sprites = [sprite(1.2, 1), sprite(2, 1.5), sprite(3.2, 2.5), sprite(5, 5), crystal(14), crystal(22)];
+    for (let i = 0; i < n; i++) {
+      const z = Math.random(); // profondeur 0 (loin) → 1 (près)
+      let kind = z < .45 ? 0 : z < .8 ? 1 : z < .95 ? 2 : 3;
+      if (z > .985) kind = Math.random() < .5 ? 4 : 5;
+      flakes.push({ x: Math.random() * W, y: Math.random() * H, z, kind, a: Math.random() * 6.28, w: .4 + Math.random() * 1.2, rot: Math.random() * 6.28, vr: (Math.random() - .5) * .02 });
+    }
+    flakes.sort((a, b) => a.z - b.z);
+  }
+
+  function resize() {
+    W = innerWidth; H = innerHeight;
+    for (const c of [sky, back, front]) { c.width = W; c.height = H; }
+    buildScene(); makeFlakes();
+  }
+  addEventListener('resize', resize); resize();
+
+  let last = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!st || st.room !== 2 || st.blackout) { last = now; return; }
+    const dt = Math.min(50, now - last) / 16.67; last = now;
+    const t = now / 1000;
+    // ciel : décor + étoiles scintillantes + aurore légère
+    sx.drawImage(scene, 0, 0);
+    for (const s of stars) { sx.globalAlpha = .35 + .65 * Math.abs(Math.sin(t * s.s + s.p)); sx.fillStyle = '#fff'; sx.fillRect(s.x, s.y, s.r, s.r); }
+    sx.globalAlpha = 1;
+    sx.globalCompositeOperation = 'lighter';
+    for (let b = 0; b < 3; b++) {
+      const base = H * (.16 + b * .07), amp = H * .05;
+      const gr = sx.createLinearGradient(0, base - H * .18, 0, base + H * .04);
+      gr.addColorStop(0, 'rgba(60,255,190,0)'); gr.addColorStop(.75, `rgba(${b === 1 ? '90,200,255' : '60,255,180'},${.07 - b * .015})`); gr.addColorStop(1, 'rgba(60,255,190,0)');
+      sx.fillStyle = gr; sx.beginPath(); sx.moveTo(0, base + H * .04);
+      for (let x = 0; x <= W + 30; x += 30) sx.lineTo(x, base + Math.sin(x / W * (3 + b) + t * (.12 + b * .05)) * amp + Math.sin(x / W * 9 - t * .2) * amp * .3);
+      sx.lineTo(W + 30, base - H * .2); sx.lineTo(0, base - H * .2); sx.fill();
+    }
+    sx.globalCompositeOperation = 'source-over';
+
+    // neige : vent en rafales
+    const windX = Math.sin(t * .23) * 1.2 + Math.sin(t * .71 + 1) * .5 + .4;
+    bx.clearRect(0, 0, W, H); fx.clearRect(0, 0, W, H);
+    for (const f of flakes) {
+      const sp = .35 + f.z * 2.4;
+      f.a += .01 * f.w * dt;
+      f.y += sp * dt;
+      f.x += (windX * (.4 + f.z) + Math.sin(f.a) * f.w * .6) * dt;
+      f.rot += f.vr * dt;
+      if (f.y > H + 30) { f.y = -30; f.x = Math.random() * W; }
+      if (f.x > W + 30) f.x = -30; else if (f.x < -30) f.x = W + 30;
+      const img = sprites[f.kind], ctx = f.z > .9 ? fx : bx;
+      ctx.globalAlpha = .45 + f.z * .55;
+      if (f.kind >= 4) {
+        ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.drawImage(img, -img.width / 2, -img.height / 2); ctx.restore();
+      } else ctx.drawImage(img, f.x - img.width / 2, f.y - img.height / 2);
+    }
+    bx.globalAlpha = fx.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

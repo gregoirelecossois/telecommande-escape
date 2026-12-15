@@ -1,38 +1,41 @@
 # Télécommande escape game
 
-Page de télécommande (téléphone) pour l'écran d'escape game : chrono, décor, son, message, écran de victoire.
-Les commandes passent par le relais ntfy.sh ; il faut le code de salle affiché sur l'écran.
+- `index.html` : la télécommande (téléphone) : chrono, décor, son, message, écran de victoire.
+- `fin.js` : l'écran de victoire (« Bravo, vous avez réussi ! », temps en min et s, décor de Noël, Jingle Bells joué par le navigateur, sans fichier son).
+- `fin.html` : aperçu de l'écran de victoire, pour l'essayer dans un navigateur.
+- `ecran/` : le code de l'appli Windows « Ecran Escape Game » (Electron) ; `ecran/dist/app.asar` est l'appli prête à installer.
 
-- `index.html` : la télécommande.
-- `fin.js` : l'écran de victoire (« Bravo, vous avez réussi ! », temps en min et s, décor de Noël, Jingle Bells joué par le navigateur, sans fichier son). À inclure dans la page de l'écran.
-- `fin.html` : aperçu de l'écran de victoire, pour l'essayer sur le PC.
+Les commandes passent par le relais ntfy.sh, avec le code de salle affiché sur l'écran.
+
+## Mettre à jour l'appli de l'écran
+
+1. Fermer l'appli (Ctrl+Q).
+2. Dans le dossier de l'appli, ouvrir `resources` et renommer `app.asar` en `app.asar.ancien` (pour pouvoir revenir en arrière).
+3. Y copier le nouveau `ecran/dist/app.asar`.
+4. Relancer `EcranEscapeGame.exe` : un fichier `config.json` contenant le code de la salle apparaît à côté du `.exe`.
 
 ## Deux salles, un seul chrono
 
-Les deux PC (Salle 1 et Salle 2) ouvrent l'écran avec **le même code de salle**. La télécommande envoie chaque commande une fois ; les deux écrans la reçoivent et l'appliquent, et affichent donc le même chrono, le même décor et le même message.
+Copier **tout le dossier de l'appli** (avec `config.json` et le dossier `media`) sur le PC de l'autre salle. Les deux écrans ont alors le même code : la télécommande les pilote ensemble, et la pastille indique « 2 écrans connectés ».
 
-Ce que l'écran doit faire :
+- Chaque commande (télécommande ou clavier d'un des PC) arrive sur les deux écrans : même chrono, même décor, même message, même écran de victoire.
+- Un PC allumé ou redémarré en cours de partie reprend le chrono de l'autre en moins d'une seconde.
+- Si un écran a raté une commande (coupure réseau), il se recale sur l'autre au prochain état publié. La télécommande signale un écart de plus de 2,5 s.
 
-| Sujet | Règle |
-|---|---|
-| Commandes | Écouter `<code>-c`, publier son état sur `<code>-s`. |
-| Identité | Chaque écran tire un `id` au hasard au démarrage et le met dans chaque état publié. |
-| Arrivée tardive | Un écran qui démarre (ou se recharge) envoie `{"cmd":"ping"}` et adopte l'état publié par un autre écran (temps restant, marche/pause, décor, son, message, victoire). Sans réponse, il reprend le dernier état gardé par ntfy (`<code>-s/json?poll=1&since=30m`). |
-| Recalage | Tous les écrans publient leur état toutes les 30 s ; si l'écart avec l'écran d'`id` le plus petit dépasse 1 s, l'autre se recale sur lui. |
+Si `config.json` n'apparaît pas (dossier protégé en écriture), le créer à la main sur les deux PC : `{ "code": "escape-…" }` avec le code affiché par l'écran (touche H).
 
-État publié par l'écran (champs ajoutés en gras) : `remainingMs, running, durationMs, room, muted, volume, message, blackout`, **`id`, `finished`, `elapsedMs`**.
+## Écran de victoire
 
-## Commandes
+Bouton **Victoire !** de la télécommande (deux appuis) ou touche **V** sur le PC. Le chrono s'arrête et l'écran affiche « Bravo, vous avez réussi ! Votre temps est de 32 min 14 s » avec la musique. Le temps est le temps de jeu réel : les pauses ne comptent pas, ni les minutes ajoutées ou retirées. « Quitter l'écran de victoire » (ou V) revient au décor ; Démarrer ou Remettre à 45:00 le quittent aussi.
 
-| Commande | Effet sur l'écran |
-|---|---|
-| `start`, `pause`, `reset`, `add` (`sec`) | Chrono. `reset` quitte aussi l'écran de victoire. |
-| `room` (`room`: 1 ou 2) | Décor. |
-| `mute` (`on`), `volume` (`v`, `unmute`) | Son (et `EscapeFin.setVolume`). |
-| `msg` (`text`), `msgclear` | Message à l'écran. |
-| `stopall`, `resume` | Écran noir. |
-| `ping` | Republier l'état. |
-| **`finish`** | Mettre le chrono en pause, couper le son du décor, `finished: true`, `EscapeFin.show(elapsedMs)`. |
-| **`unfinish`** | `finished: false`, `EscapeFin.hide()`, retour à l'écran normal (chrono toujours en pause). |
+## Commandes (sujet `<code>-c`)
 
-`elapsedMs` est le temps de jeu réel : le temps pendant lequel le chrono a tourné, sans compter les pauses ni les minutes ajoutées ou retirées.
+`start`, `pause`, `toggle`, `reset`, `add` (`sec`), `set` (`ms`), `room` (`room`), `mute` (`on`), `volume` (`v`, `unmute`), `msg` (`text`), `msgclear`, `stopall`, `resume`, `ping`, `finish`, `unfinish`.
+
+L'écran publie son état sur `<code>-s` : `remainingMs, durationMs, running, room, muted, volume, blackout, message, t, id, finished, elapsedMs, lastCmd`. Les écrans écoutent aussi ce sujet pour se recaler : celui dont la dernière commande est la plus récente fait foi ; à égalité, celui qui a le plus petit `id`.
+
+## Fabriquer `app.asar`
+
+```bash
+ecran/build.sh ecran/dist
+```
