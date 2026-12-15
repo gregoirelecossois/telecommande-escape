@@ -96,8 +96,8 @@
       <section class="card">
         <h2>Décor</h2>
         <div class="seg">
-          <button id="r1" data-c='{"cmd":"room","room":1}'>Salle 1<small>vidéo</small></button>
-          <button id="r2" data-c='{"cmd":"room","room":2}'>Salle 2<small>hiver, neige</small></button>
+          <button id="r1" data-c='{"cmd":"room","room":1}'>Pour quelques $</button>
+          <button id="r2" data-c='{"cmd":"room","room":2}'>Hiver, neige</button>
         </div>
       </section>
 
@@ -174,7 +174,7 @@
     if (!st) return;
     $('ui').hidden = false; $('setup').hidden = true;
     document.querySelectorAll('.busy').forEach(b => b.classList.remove('busy'));
-    $('sub').textContent = (st.finished ? 'Victoire' : st.blackout ? 'Écran noir' : rem() <= 0 && st.running ? 'Temps écoulé' : st.running ? 'En cours' : 'En pause') + ' · Salle ' + st.room;
+    $('sub').textContent = (st.finished ? 'Victoire' : st.blackout ? 'Écran noir' : rem() <= 0 && st.running ? 'Temps écoulé' : st.running ? 'En cours' : 'En pause') + ' · ' + (st.room === 2 ? 'Hiver, neige' : 'Pour quelques $');
     if (!$('win').classList.contains('confirm')) {
       $('win').textContent = st.finished ? 'Quitter l\'écran de victoire' : 'Victoire !';
       $('win').classList.toggle('on', !!st.finished);
