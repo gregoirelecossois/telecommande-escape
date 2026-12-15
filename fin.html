@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Aperçu de l'écran de victoire</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d1117; color: #eef3f8; font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 460px; padding: 24px; display: grid; gap: 14px; }
+  h1 { font-size: 20px; margin: 0; }
+  p { margin: 0; color: #8b98a8; }
+  label { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  input { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid #263041; background: #161c24; color: inherit; width: 100%; }
+  button { font: inherit; font-weight: 600; padding: 14px; border-radius: 14px; border: 0; background: #2fbf71; color: #04210f; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Aperçu de l'écran de victoire</h1>
+  <p>Pour essayer l'écran « Bravo » et la musique sur le PC. Échap ou clic pour revenir ici.</p>
+  <label>Minutes<input id="m" type="number" min="0" max="180" value="32"></label>
+  <label>Secondes<input id="s" type="number" min="0" max="59" value="14"></label>
+  <button id="go">Afficher l'écran de victoire</button>
+</main>
+<script src="fin.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  $('go').onclick = () => {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    EscapeFin.show(($('m').value * 60 + +$('s').value) * 1000, { volume: 0.8 });
+  };
+  const close = () => { if (EscapeFin.shown) { EscapeFin.hide(); document.fullscreenElement && document.exitFullscreen(); } };
+  addEventListener('keydown', e => e.key === 'Escape' && close());
+  document.addEventListener('fullscreenchange', () => !document.fullscreenElement && EscapeFin.shown && EscapeFin.hide());
+  addEventListener('click', e => e.target.closest('#xf') && close());
+</script>
+</body>
+</html>

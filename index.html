@@ -45,6 +45,13 @@
   #onscreen { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(143, 211, 255, .1); border: 1px solid rgba(143, 211, 255, .35); font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
   #onscreen b { display: block; font-size: 13px; color: var(--ice); margin-bottom: 2px; }
   #count { float: right; font-weight: 400; }
+  #screens { color: var(--mute); margin-top: 4px; font-size: 13px; }
+  #screens.warn { color: #f2c94c; }
+  #win { width: 100%; background: #b3202c; border-color: #b3202c; font-size: 18px; min-height: 60px; }
+  #win.confirm { background: #ffd76a; border-color: #ffd76a; color: #3a2600; }
+  #win.on { background: transparent; border: 2px solid #ffd76a; color: #ffd76a; }
+  #wintxt { margin: 0 0 10px; color: var(--mute); font-size: 15px; }
+  #wintxt b { color: #ffd76a; }
   #stop { width: 100%; background: transparent; border: 2px solid var(--red); color: var(--red); }
   #stop.on { background: var(--go); border-color: var(--go); color: #04210f; }
   footer { color: var(--mute); font-size: 13px; text-align: center; }
@@ -76,6 +83,7 @@
       <section class="card" id="clock">
         <div id="time">--:--</div>
         <div id="sub">—</div>
+        <div id="screens"></div>
       </section>
 
       <div class="row">
@@ -114,6 +122,12 @@
         <div id="onscreen" hidden><b>Affiché en ce moment</b><span id="ontext"></span></div>
       </section>
 
+      <section class="card">
+        <h2>Fin du jeu</h2>
+        <p id="wintxt">Arrête le chrono et affiche « Bravo, vous avez réussi ! » avec le temps, sur un écran de Noël et en musique.</p>
+        <button id="win">Victoire !</button>
+      </section>
+
       <button id="stop">Tout arrêter</button>
     </div>
   </div>
@@ -126,14 +140,29 @@
   const $ = id => document.getElementById(id);
   const NTFY = 'https://ntfy.sh';
   let mode = null, code = '', st = null, got = 0, lastSeen = 0, es = null, dragging = false;
+  // plusieurs écrans (un par salle) peuvent partager le même code : on les suit chacun
+  const screens = new Map(); // id -> { st, got }
+  const ONLINE = 150000;
 
   // ---------- affichage ----------
-  const rem = () => !st ? 0 : st.running ? Math.max(0, st.remainingMs - (Date.now() - got)) : st.remainingMs;
+  const remOf = (s, g) => !s ? 0 : s.running ? Math.max(0, s.remainingMs - (Date.now() - g)) : s.remainingMs;
+  const rem = () => remOf(st, got);
   const fmt = ms => { const t = Math.ceil(ms / 1000); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+  const fmtLong = ms => { const t = Math.max(0, Math.round(ms / 1000)), m = Math.floor(t / 60), s = t % 60; return m ? `${m} min ${String(s).padStart(2, '0')} s` : `${s} s`; };
+  const live = () => [...screens.values()].filter(x => Date.now() - x.got < ONLINE);
+  function screensLine() {
+    const l = live();
+    if (l.length < 2) return ['', false];
+    const r = l.map(x => remOf(x.st, x.got)), gap = Math.max(...r) - Math.min(...r);
+    if (gap > 2500) return [`${l.length} écrans · écart de ${Math.round(gap / 1000)} s entre eux`, true];
+    return [`${l.length} écrans synchronisés`, false];
+  }
   function tick() {
-    const online = Date.now() - lastSeen < 150000;
+    const online = Date.now() - lastSeen < ONLINE, n = live().length;
     $('pill').classList.toggle('ok', online);
-    $('ptxt').textContent = !mode ? 'Connexion…' : mode === 'net' && !code ? 'Pas connecté' : online ? 'Écran connecté' : 'Écran injoignable';
+    $('ptxt').textContent = !mode ? 'Connexion…' : mode === 'net' && !code ? 'Pas connecté' : !online ? 'Écran injoignable' : n > 1 ? n + ' écrans connectés' : 'Écran connecté';
+    const [line, warn] = screensLine();
+    $('screens').textContent = line; $('screens').classList.toggle('warn', warn);
     if (!st) return;
     const r = rem(), k = Math.max(0, Math.min(1, 1 - r / 600000));
     $('time').textContent = fmt(r);
@@ -145,7 +174,14 @@
     if (!st) return;
     $('ui').hidden = false; $('setup').hidden = true;
     document.querySelectorAll('.busy').forEach(b => b.classList.remove('busy'));
-    $('sub').textContent = (st.blackout ? 'Écran noir' : rem() <= 0 && st.running ? 'Temps écoulé' : st.running ? 'En cours' : 'En pause') + ' · Salle ' + st.room;
+    $('sub').textContent = (st.finished ? 'Victoire' : st.blackout ? 'Écran noir' : rem() <= 0 && st.running ? 'Temps écoulé' : st.running ? 'En cours' : 'En pause') + ' · Salle ' + st.room;
+    if (!$('win').classList.contains('confirm')) {
+      $('win').textContent = st.finished ? 'Quitter l\'écran de victoire' : 'Victoire !';
+      $('win').classList.toggle('on', !!st.finished);
+    }
+    $('wintxt').innerHTML = '';
+    if (st.finished) $('wintxt').append('Affiché en ce moment : ', Object.assign(document.createElement('b'), { textContent: typeof st.elapsedMs === 'number' ? fmtLong(st.elapsedMs) : '—' }));
+    else $('wintxt').textContent = 'Arrête le chrono et affiche « Bravo, vous avez réussi ! » avec le temps, sur un écran de Noël et en musique.';
     $('play').textContent = st.running ? 'Pause' : 'Démarrer';
     $('play').classList.toggle('pause', st.running);
     $('reset').textContent = 'Remettre à ' + fmt(st.durationMs);
@@ -163,7 +199,9 @@
   }
   function onState(s) {
     if (!s || typeof s.remainingMs !== 'number') return;
-    st = s; got = Date.now(); lastSeen = Date.now(); render();
+    st = s; got = Date.now(); lastSeen = Date.now();
+    screens.set(s.id || 'écran', { st: s, got });
+    render();
   }
 
   // ---------- envoi des commandes ----------
@@ -185,6 +223,17 @@
     send({ cmd: 'msg', text }, e.currentTarget);
   };
   $('clear').onclick = e => send({ cmd: 'msgclear' }, e.currentTarget);
+  let winArmed;
+  $('win').onclick = e => {
+    const b = e.currentTarget;
+    if (st && st.finished) { send({ cmd: 'unfinish' }, b); return; }
+    if (!b.classList.contains('confirm')) {
+      b.classList.add('confirm'); b.textContent = 'Toucher encore pour afficher « Bravo »';
+      winArmed = setTimeout(() => { b.classList.remove('confirm'); render(); }, 3000);
+      return;
+    }
+    clearTimeout(winArmed); b.classList.remove('confirm'); send({ cmd: 'finish' }, b);
+  };
   let armed;
   $('reset').onclick = e => {
     const b = e.currentTarget;
@@ -214,7 +263,7 @@
     $('foot').innerHTML = '';
     $('foot').append('Code de la salle : ', Object.assign(document.createElement('b'), { textContent: code }), ' · ');
     const a = Object.assign(document.createElement('a'), { href: '#', textContent: 'changer' });
-    a.onclick = e => { e.preventDefault(); es && es.close(); st = null; $('ui').hidden = true; $('setup').hidden = false; $('codein').value = code; };
+    a.onclick = e => { e.preventDefault(); es && es.close(); st = null; screens.clear(); $('ui').hidden = true; $('setup').hidden = false; $('codein').value = code; };
     $('foot').append(a);
     es = new EventSource(`${NTFY}/${encodeURIComponent(code)}-s/sse`);
     es.onopen = () => send({ cmd: 'ping' });
