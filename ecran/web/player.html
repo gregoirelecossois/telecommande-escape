@@ -302,7 +302,9 @@
   function hideInfo() { $('info').classList.add('off'); document.body.style.cursor = 'none'; }
   ecran.onInfo(i => {
     $('dNet').classList.toggle('ok', i.ntfyOk);
-    $('net').textContent = i.ntfyOk ? 'Prêt : télécommande par Internet' : 'Pas de connexion Internet (nouvel essai toutes les 5 s)';
+    $('net').textContent = !i.ntfyOk ? 'Pas de connexion Internet (nouvel essai toutes les 5 s)'
+      : i.relayFull ? 'Limite du relais ntfy.sh atteinte : l\'écran reçoit la télécommande, mais elle ne le voit plus (« écran injoignable »)'
+      : 'Prêt : télécommande par Internet';
     $('how').textContent = i.qr ? 'Scanne le QR code avec ton téléphone (4G ou n\'importe quel réseau).' : 'Ouvre la télécommande sur ton téléphone (4G ou n\'importe quel réseau) et saisis le code ci-dessous.';
     $('qNet').src = i.qr || ''; $('qNet').style.display = i.qr ? '' : 'none';
     $('code').textContent = i.code;

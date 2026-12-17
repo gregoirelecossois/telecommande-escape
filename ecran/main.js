@@ -153,6 +153,11 @@ function startDebugServer() {
 
 // ---------- télécommande par Internet (relais ntfy.sh) ----------
 let ntfyOk = false;
+// Écart entre l'horloge du PC et celle du serveur ntfy (s). Les PC des salles ne sont pas toujours
+// à l'heure : on ne compare jamais l'heure d'un message à l'horloge du PC, mais à celle du serveur.
+let skew = 0;
+// Limite du relais ntfy.sh atteinte (HTTP 429) : jusqu'à quand (ms), pour l'afficher à l'écran
+let relayFullUntil = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // écoute en continu un sujet ntfy ; onMsg(contenu, heure du serveur en ms)
 async function listen(topic, onMsg, onOpen, onClose) {
@@ -180,8 +185,10 @@ async function listen(topic, onMsg, onOpen, onClose) {
           if (!line) continue;
           try {
             const m = JSON.parse(line);
+            // « open » et « keepalive » donnent l'heure du serveur : on en déduit l'écart avec le PC
+            if ((m.event === 'open' || m.event === 'keepalive') && typeof m.time === 'number') { skew = Date.now() / 1000 - m.time; continue; }
             if (m.event !== 'message') continue;
-            if (Math.abs(Date.now() / 1000 - m.time) > 120) continue; // ancien message rejoué : ignoré
+            if (Math.abs(Date.now() / 1000 - skew - m.time) > 120) continue; // ancien message rejoué : ignoré
             onMsg(JSON.parse(m.message), m.time * 1000);
           } catch {}
         }
@@ -194,7 +201,15 @@ async function listen(topic, onMsg, onOpen, onClose) {
 }
 const post = (topic, body, headers = {}) =>
   net.fetch(`${NTFY}/${cfg.code}${topic}`, { method: 'POST', body: JSON.stringify(body), headers: { Firebase: 'no', ...headers } })
-    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); });
+    .then(r => {
+      if (r.status === 429) {
+        // quota du relais atteint pour l'adresse IP de l'établissement : l'écran reçoit encore les commandes,
+        // mais la télécommande ne reçoit plus son état (« Écran injoignable »)
+        const ra = Number(r.headers.get('retry-after')) || 600;
+        relayFullUntil = Date.now() + ra * 1000; sendInfo();
+      } else if (r.ok && relayFullUntil) { relayFullUntil = 0; sendInfo(); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+    });
 
 function ntfyLoop() {
   // commandes de la télécommande (et du clavier de l'autre salle)
@@ -267,7 +282,7 @@ async function sendInfo() {
   if (!win || win.isDestroyed()) return;
   const online = cfg.adminUrl ? `${cfg.adminUrl}#${cfg.code}` : '';
   win.webContents.send('info', {
-    code: cfg.code, ntfyOk, online,
+    code: cfg.code, ntfyOk, online, relayFull: relayFullUntil > Date.now(),
     qr: online ? await QRCode.toDataURL(online, { margin: 1, width: 300, color: { dark: '#000', light: '#fff' } }) : '',
     cfgFile: path.join(BASE, 'config.json'), packaged: app.isPackaged,
   });

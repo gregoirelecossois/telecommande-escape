@@ -144,6 +144,7 @@
   // plusieurs écrans (un par salle) peuvent partager le même code : on les suit chacun
   const screens = new Map(); // id -> { st, got }
   const DECORS = { 1: 'Pour quelques $', 2: 'Hiver, neige', 3: 'Noël, cheminée' };
+  let relayFullUntil = 0, lastSent = 0; // diagnostic quand l'écran ne répond pas
   const ONLINE = 300000; // les écrans ne répondent qu'aux commandes et aux pings (relais ntfy.sh limité par jour)
 
   // ---------- affichage ----------
@@ -159,10 +160,16 @@
     if (gap > 2500) return [`${l.length} écrans · écart de ${Math.round(gap / 1000)} s entre eux`, true];
     return [`${l.length} écrans synchronisés`, false];
   }
+  // pourquoi l'écran ne répond pas : quota du relais atteint, ou commande partie sans réponse
+  function why() {
+    if (relayFullUntil > Date.now()) return 'Relais ntfy.sh saturé, réessaie vers ' + new Date(relayFullUntil).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    if (lastSent > lastSeen && Date.now() - lastSent > 8000) return 'Écran injoignable : vérifie que le code de l\'écran est ' + code;
+    return 'Écran injoignable';
+  }
   function tick() {
     const online = Date.now() - lastSeen < ONLINE, n = live().length;
     $('pill').classList.toggle('ok', online);
-    $('ptxt').textContent = !mode ? 'Connexion…' : mode === 'net' && !code ? 'Pas connecté' : !online ? 'Écran injoignable' : n > 1 ? n + ' écrans connectés' : 'Écran connecté';
+    $('ptxt').textContent = !mode ? 'Connexion…' : mode === 'net' && !code ? 'Pas connecté' : !online ? why() : n > 1 ? n + ' écrans connectés' : 'Écran connecté';
     const [line, warn] = screensLine();
     $('screens').textContent = line; $('screens').classList.toggle('warn', warn);
     if (!st) return;
@@ -211,7 +218,10 @@
   async function send(c, btn) {
     if (btn) { btn.classList.add('busy'); setTimeout(() => btn.classList.remove('busy'), 4000); }
     try {
-      if (code) await fetch(`${NTFY}/${encodeURIComponent(code)}-c`, { method: 'POST', body: JSON.stringify(c) });
+      if (!code) return;
+      const r = await fetch(`${NTFY}/${encodeURIComponent(code)}-c`, { method: 'POST', body: JSON.stringify(c) });
+      if (r.status === 429) { relayFullUntil = Date.now() + (Number(r.headers.get('retry-after')) || 600) * 1000; tick(); return; }
+      if (r.ok) { relayFullUntil = 0; lastSent = Date.now(); }
     } catch { $('ptxt').textContent = 'Envoi impossible'; }
   }
 

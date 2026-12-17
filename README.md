@@ -25,6 +25,15 @@ Copier **tout le dossier de l'appli** (avec `config.json` et le dossier `media`)
 
 Si `config.json` n'apparaît pas (dossier protégé en écriture), le créer à la main sur les deux PC : `{ "code": "escape-…" }` avec le code affiché par l'écran (touche H).
 
+## « Écran injoignable » sur la télécommande
+
+La pastille dit pourquoi :
+
+- **Relais ntfy.sh saturé, réessaie vers …** : le quota du relais est atteint pour l'adresse Internet (souvent celle de l'établissement). Passer le téléphone en 4G aide pour envoyer les commandes ; l'écran (touche H) affiche aussi « Limite du relais ntfy.sh atteinte » quand c'est lui qui est bloqué.
+- **Écran injoignable : vérifie que le code de l'écran est …** : la commande est partie mais aucun écran n'a répondu. Comparer avec le code affiché sur l'écran (touche H) ; s'il diffère, toucher « changer » en bas de la télécommande.
+
+L'écran ne dépend plus de l'heure du PC : avant, un PC en avance ou en retard de plus de 2 min ignorait toutes les commandes tout en affichant « Prêt : télécommande par Internet ».
+
 ## Écran de victoire
 
 Bouton **Victoire !** de la télécommande (deux appuis) ou touche **V** sur le PC. Le chrono s'arrête et l'écran affiche « Bravo, vous avez réussi ! Votre temps est de 32 min 14 s » avec la musique. Le temps est le temps de jeu réel : les pauses ne comptent pas, ni les minutes ajoutées ou retirées. « Quitter l'écran de victoire » (ou V) revient au décor ; Démarrer ou Remettre à 45:00 le quittent aussi.
